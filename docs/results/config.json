@@ -1,0 +1,20 @@
+{
+  "quick": false,
+  "seeds": [
+    7,
+    19,
+    42
+  ],
+  "adam_steps": 600,
+  "lbfgs_max_iter": 220,
+  "bc_penalty": 100.0,
+  "n_intervals": 64,
+  "n_eval": 1025,
+  "torch": "2.8.0+cpu",
+  "numpy": "2.0.2",
+  "scipy": "1.13.1",
+  "threads": 1,
+  "python": "3.12.14",
+  "platform": "Windows",
+  "dtype": "float64"
+}

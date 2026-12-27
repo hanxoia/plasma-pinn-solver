@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>静电势与电场 · 泊松方程求解实验</title>
+<style>
+:root{--ink:#15263f;--dim:#516579;--line:#d8e1ec;--accent:#5940bb;--soft:#bd4d13;--hard:#6244c1;--fd:#007d85;--pale:#f1eefa;--mono:ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:#f6f7fb;color:var(--ink);font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+button,select,input{font:inherit;color:inherit;cursor:pointer}button{border:0;background:none}a{color:var(--accent);text-underline-offset:4px}
+:focus-visible{outline:3px solid #4a7cbb;outline-offset:3px}
+header{background:#172540;color:#fff}header>div,main,footer{max-width:1220px;margin:auto;padding-inline:26px}header>div,.flex,.tabs,.logo{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header>div{min-height:64px}header a{color:#e2dcff;font-size:14px;text-decoration:none}header a:hover{text-decoration:underline}.logo{gap:10px;font-weight:650;font-size:19px}.logo span{font-size:13px;font-weight:500;color:#d3ddf0;border-left:1px solid #6b7690;padding-left:14px;margin-left:4px}
+.intro{padding:29px 0 22px;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.eyebrow{font:600 12px/1.6 var(--mono);letter-spacing:.1em;color:var(--accent)}
+h1,h2,p{margin:0}h1{font-size:clamp(24px,3vw,33px);letter-spacing:-.04em;line-height:1.4;margin:5px 0}h2{font-size:18px}.dim,.intro p{color:var(--dim);font-size:14px}.formula{font:italic 23px Georgia,serif}
+.box{background:#fff;border:1px solid var(--line);border-radius:15px;box-shadow:0 3px 10px #1c395104}
+.filters,.read{padding:16px 22px}.filters{border-bottom:1px solid var(--line);gap:12px}
+.tabs{border:1px solid var(--line);border-radius:9px;background:#f5f7fc;padding:3px;gap:2px}
+.tabs button{padding:6px 14px;font-size:14px;font-weight:600;border-radius:6px;color:var(--dim)}
+.tabs button[aria-pressed="true"]{background:var(--accent);color:white}
+select{margin-left:7px;border:1px solid #c6d2df;background:#fff;padding:6px 10px;border-radius:7px;font-family:var(--mono)}
+.choice{display:flex;align-items:center;gap:12px;color:var(--dim);font-size:14px}
+.equation{padding:12px 22px 0}.equation span{font:italic 20px Georgia,serif}.equation small{color:var(--dim)}
+.plots{display:grid;grid-template-columns:1fr 1fr;gap:24px;padding:15px 22px 0}
+.chart{min-width:0}.chart h2{margin:2px 0 0;font-size:16px}
+svg.graph{display:block;width:100%;cursor:crosshair;touch-action:pan-y;overflow:visible}
+.legend{display:flex;align-items:center;justify-content:center;gap:24px;padding:2px 10px 14px;flex-wrap:wrap}
+.key{color:var(--dim);font-size:14px;display:inline-flex;align-items:center;gap:7px;font-weight:550}
+.key i{width:18px;border-top:3px solid currentColor}.key[data-key=exact] i{border-top-style:dashed}
+.read{background:#f6f7fd;border-top:1px solid var(--line);display:grid;grid-template-columns:2fr repeat(4,1fr);gap:12px;border-radius:0 0 15px 15px}
+.read>div{display:flex;flex-direction:column;gap:1px;padding-left:15px;border-left:1px solid var(--line)}
+.read strong,output{font:600 17px/1.6 var(--mono)}.read label{padding-right:12px;color:var(--dim);font-size:14px}
+output{float:right;color:var(--ink)}input{width:100%;margin:9px 0 0;accent-color:var(--accent)}
+.lower{display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);gap:18px;margin:19px 0}
+.lower section{padding:19px 22px;min-width:0}.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;text-align:right;white-space:nowrap;font:14px/1.5 var(--mono);margin:10px 0}
+th,td{border-bottom:1px solid #e4eaf1;padding:10px 8px}th{font:500 13px system-ui;color:var(--dim)}
+td:first-child,th:first-child{text-align:left;padding-left:0}td:first-child{font:600 14px system-ui}
+.best{font-weight:bold;background:#f0f6f7}
+.hint{font-size:13px;color:var(--dim);line-height:1.75}.summary{font-size:14px;line-height:1.75}
+.summary p{margin-top:11px}.summary strong{color:var(--accent)}
+details{padding:16px 22px;font-size:14px;line-height:1.9}details p{margin:12px 0 3px;color:var(--dim)}
+summary{cursor:pointer;font-size:16px;font-weight:650}footer{padding-block:22px;color:var(--dim);font-size:13px}
+@media(max-width:960px){.lower{grid-template-columns:1fr}.read{grid-template-columns:repeat(4,1fr)}.read label{grid-column:1/-1;padding:0}.read>div{padding:0;border:0}.formula{font-size:20px}.intro{gap:10px}.plots{gap:5px}}
+@media(max-width:720px){header>div,main,footer{padding-inline:13px}header>div{min-height:55px}.logo{font-size:17px}.logo span{display:none}.intro{padding:17px 0}
+.filters,.read,.lower section,details{padding:13px}.tabs button{padding:6px 10px}.equation{padding:13px 13px 0}.equation span{font-size:17px}.equation small{font-size:12px}
+.plots{grid-template-columns:1fr;padding:13px 11px 0;gap:10px}.chart h2{font-size:15px}.legend{gap:4px 11px}.legend .key{font-size:12px;gap:4px}.key i{width:12px}
+.read{grid-template-columns:repeat(2,1fr)}.read strong{font-size:15px}.lower{gap:13px;margin:13px 0}th,td{padding:9px 7px}.choice{font-size:13px;gap:6px}select{padding:7px 8px}.scroll th:first-child,.scroll td:first-child{position:sticky;left:0;background:white}.hint.scrolltip::before{content:"左右滑动查看全部指标。 "}}
+</style>
+</head>
+<body>
+<header><div><div class="logo"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="17" fill="#b5aaee"/><path d="M3 18Q10 1 18 18T33 18M3 18Q10 35 18 18T33 18" fill="none" stroke="#182743" stroke-width="1.9"/><circle cx="18" cy="18" r="3" fill="#fff"/></svg> PlasmaAI <span>静电场数值实验</span></div><a href="https://github.com/hanxoia/plasma-pinn-solver">GitHub · 源码与复现 ↗</a></div></header>
+<main>
+<section class="intro">
+  <div><div class="eyebrow" id="tag">POISSON LAB &nbsp; / &nbsp; 1D</div><h1>神经网络能多准确地还原电势？</h1><p>同一电荷分布、63 个内部节点。将有限差分和两种物理约束神经网络与解析解逐点比较。</p></div>
+  <div class="formula">−φ″ = ρ　 φ(0) = φ(1) = 0</div>
+</section>
+<noscript>请启用 JavaScript，或在项目主页阅读完整实验结果。</noscript>
+<section class="box">
+  <div class="filters flex">
+    <div class="choice">算例<div class="tabs"><button data-case="sine">单频</button><button data-case="multi">多尺度</button></div></div>
+    <div class="choice">物理量<div class="tabs"><button data-view="phi">电势 φ</button><button data-view="field">电场 E</button></div></div>
+    <label class="choice">训练种子<select id="seed"></select></label>
+  </div>
+  <div class="equation flex"><span id="eq"></span><small>解析参考 · 全部量均已无量纲化</small></div>
+  <div class="plots">
+    <div class="chart"><h2 id="quantity"></h2><svg class="graph" viewBox="0 0 500 255" id="solution" role="img" aria-label="各方法数值曲线"></svg></div>
+    <div class="chart"><h2>逐点绝对误差 · 对数轴</h2><svg class="graph" viewBox="0 0 500 255" id="errors" role="img" aria-label="逐点误差曲线"></svg></div>
+  </div>
+  <div id="legend" class="legend"></div>
+  <div class="read"><label for="position">拖动位置 x<output id="xval"></output><input type="range" id="position" min="0" max="256" value="96" step="1"></label></div>
+</section>
+<div class="lower">
+  <section class="box">
+    <div class="flex"><h2>全域误差与求解耗时</h2><span class="hint">1,025 个评价点 · CPU 单线程</span></div>
+    <div class="scroll"><table><thead><tr><th>方法</th><th>φ 相对 L2</th><th>E 相对 L2</th><th>φ 最大误差</th><th>端点偏差</th><th>耗时 ms</th></tr></thead><tbody id="table"></tbody></table></div>
+    <p class="hint scrolltip">淡色单元格表示该列最小值。计时包括求解或训练，不含绘图。差分法的电场先在节点求导，再单独线性插值。</p>
+  </section>
+  <section class="box summary"><h2>如何读这次比较</h2><p id="takeaway"></p><p id="sweep"></p></section>
+</div>
+<details class="box"><summary>方程、残差与复现边界</summary>
+<p>两个一维算例都从解析电势生成电荷密度 ρ = −φ″，电场为 E = −φ′。差分法在 64 个等分区间上求解三对角系统。PINN 使用同一组内部位置，训练中只读取电荷密度与边界条件。切换算例会加载对应的独立训练结果。</p>
+<p id="training"></p><p id="residual"></p>
+<p>图中按 257 点抽样，显示的绝对误差下限为 10⁻⁹。指标使用 1,025 点原值。种子只影响 PINN。耗时随硬件和系统负载变化。演示使用解析构造的数值基准，没有实验设备数据，不能直接推算真实等离子体的场分布。</p>
+</details>
+</main>
+<footer class="flex"><span>PlasmaAI · 解析构造的泊松边值问题</span><a href="https://github.com/hanxoia/plasma-pinn-solver/tree/main/docs/results">查看全部指标、训练轨迹与参数 ↗</a></footer>
+<script type="application/json" id="payload">{{PAYLOAD}}</script>
+<script>
+const $=id=>document.getElementById(id);
+const {config,cases}=JSON.parse($("payload").textContent);
+const names={exact:"解析解",fd:"有限差分",soft:"软约束",hard:"硬约束"};
+const colors={exact:"#15263f",fd:"#007d85",soft:"#bc5016",hard:"#6244c1"};
+const models=["fd","soft","hard"], all=["exact",...models];
+const state={case:"multi",view:"phi",seed:config.seeds[0]};
+const run=m=>cases[state.case].runs[m+(m==="hard"||m==="soft"?state.seed:"")];
+const column=(m,k)=>run(m).scores[k];
+const sci=n=>n===0?"0":n.toExponential(2).replace("e-","e−");
+const pretty=n=>n===0?"0":n<0.1?sci(n):n.toFixed(2);
+const key=m=>'<span class="key" data-key="'+m+'" style="color:'+colors[m]+'"><i></i>'+names[m]+'</span>';
+$("seed").innerHTML=config.seeds.map(s=>'<option>'+s+'</option>').join("");
+$("legend").innerHTML=all.map(key).join("");
+if(config.quick)$("tag").textContent="QUICK RUN / 缩短训练，仅作流程核对";
+for(const m of all){
+  document.querySelector(".read").insertAdjacentHTML("beforeend",'<div>'+key(m)+'<strong id="read-'+m+'"></strong></div>');
+}
+const X=i=>63+i/256*417;
+function chart(id,error) {
+  const svg=$(id), methods=error?models:all, y={};
+  const reference=run("exact")[state.view];
+  for(const m of methods){
+    y[m]=run(m)[state.view].map((v,i)=>error?Math.log10(Math.max(Math.abs(v-reference[i]),1e-9)):v);
+  }
+  const series=Object.values(y).flat(), low=Math.min(...series), high=Math.max(...series);
+  const bottom=error?-9:low-(high-low)*.08;
+  const top=error?Math.max(-4,Math.ceil(high)):high+(high-low)*.08;
+  const Y=v=>215-(v-bottom)/(top-bottom)*196;
+  let shapes="",lines="",labels="";
+  for(let j=0;j<=4;j++){
+    const x=X(j*64);
+    lines+='<path d="M'+x+' 19V215"/>';
+    labels+='<text x="'+x+'" y="238" text-anchor="middle">'+(j/4).toFixed(2)+'</text>';
+  }
+  const count=error?Math.ceil((top-bottom)/2):4;
+  for(let j=0;j<=count;j++){
+    let v=bottom+(top-bottom)*j/count;
+    if(error)v=Math.round(v);
+    const py=Y(v);
+    lines+='<path d="M63 '+py+'H480"/>';
+    labels+='<text x="53" y="'+(py+4)+'" text-anchor="end">'+(error?"1e"+v:v.toFixed(2))+'</text>';
+  }
+  for(const m of methods){
+    const d=y[m].map((v,i)=>(i?"L":"M")+X(i).toFixed(2)+" "+Y(v).toFixed(3)).join("");
+    const dash=error?"":({exact:"5 5",fd:"",hard:"2 7",soft:"8 9"}[m]);
+    shapes+='<path d="'+d+'" fill="none" stroke="'+colors[m]+'" stroke-width="'+(m==="exact"?5:error?1.7:2.5)+'" stroke-dasharray="'+dash+'" opacity="'+(m==="exact"?.55:1)+'"/>';
+  }
+  svg.innerHTML='<g stroke="#dfe6ef">'+lines+'</g><g fill="#50667a" font-size="12" font-family="monospace">'+labels+'<text x="492" y="238">x</text></g>'+shapes+'<g class="marker"></g>';
+  svg.draw=i=>{
+    let s='<line x1="'+X(i)+'" x2="'+X(i)+'" y1="12" y2="219" stroke="#536782" stroke-dasharray="4 3"/>';
+    for(const m of methods)s+='<circle cx="'+X(i)+'" cy="'+Y(y[m][i])+'" r="4" stroke="white" stroke-width="1.3" fill="'+colors[m]+'"/>';
+    svg.querySelector(".marker").innerHTML=s;
+  };
+  const move=e=>{
+    const r=svg.getBoundingClientRect();
+    $("position").value=Math.round(((e.clientX-r.left)/r.width*500-63)*256/417);
+    cursor();
+  };
+  svg.onpointerdown=move;
+  svg.onpointermove=e=>{if(e.buttons===1)move(e)};
+}
+function cursor(){
+  const i=+$("position").value;
+  $("xval").textContent=(i/256).toFixed(4);
+  for(const m of all)$("read-"+m).textContent=run(m)[state.view][i].toFixed(7);
+  $("solution").draw(i);$("errors").draw(i);
+}
+function render(){
+  for(const attr of ["case","view"]){
+    document.querySelectorAll("[data-"+attr+"]").forEach(button=>{
+      button.setAttribute("aria-pressed",button.dataset[attr]===state[attr]);
+      button.onclick=()=>{state[attr]=button.dataset[attr];render()};
+    });
+  }
+  const multi=state.case==="multi", isPhi=state.view==="phi";
+  $("eq").textContent=isPhi?"φ(x) = sin(πx)"+(multi?" + 0.08 sin(6πx)":""):"E(x) = −π cos(πx)"+(multi?" − 0.48π cos(6πx)":"");
+  $("quantity").textContent=isPhi?"电势 φ(x)":"电场 E(x)";
+  const metrics=["phi_rel_l2","field_rel_l2","phi_max","boundary_max","solve_ms"];
+  $("table").innerHTML=models.map(m=>'<tr><td style="color:'+colors[m]+'">'+names[m]+'</td>'+metrics.map(k=>{
+    let v=column(m,k), best=v===Math.min(...models.map(h=>column(h,k)));
+    return '<td class="'+(best?"best":"")+'">'+pretty(v)+'</td>';
+  }).join("")+"</tr>").join("");
+  const which=isPhi?"phi_rel_l2":"field_rel_l2";
+  const winner=[...models].sort((a,b)=>column(a,which)-column(b,which))[0];
+  $("takeaway").innerHTML='种子 '+state.seed+' 下，<strong>'+names[winner]+'</strong> 的'+(isPhi?"电势":"电场")+'相对 L2 误差最小，为 '+sci(column(winner,which))+'。'+(multi?"高频项在电势中的振幅为 0.08，求导后相对基频振幅增至 0.48。":"硬约束精确满足端点，但内部误差仍需单独检查。");
+  const sweep=cases[state.case].sweep;
+  $("sweep").innerHTML="将差分网格从 128 加密到 256 等分，节点电势误差的观测收敛阶为 <strong>"+(+sweep[sweep.length-1].order).toFixed(3)+"</strong>。";
+  $("training").textContent="两个网络均含三层各 32 个 tanh 单元。先执行 "+config.adam_steps+" 步 Adam，再运行至多 "+config.lbfgs_max_iter+" 次 L-BFGS 迭代。软约束的边界均方损失权重为 100。硬约束采用 φ = x(1−x)N(x)，使端点电势恒为零。";
+  $("residual").textContent="在 960 个非训练坐标上，自动微分得到的方程残差 RMS 为软约束 "+sci(column("soft","ad_rms"))+"、硬约束 "+sci(column("hard","ad_rms"))+"。差分法的离散方程残差不适合与连续残差直接比较。";
+  chart("solution",false);chart("errors",true);cursor();
+}
+$("seed").onchange=e=>{state.seed=+e.target.value;render()};
+$("position").oninput=cursor;
+render();
+</script>
+</body></html>
