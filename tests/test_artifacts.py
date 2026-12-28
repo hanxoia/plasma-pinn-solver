@@ -46,3 +46,25 @@ def test_viewer_data(release):
             for q in ("phi", "field"):
                 values = embedded["cases"][case]["runs"][key][q]
                 np.testing.assert_allclose(values, row[q][::4], atol=1e-11)
+
+
+@pytest.mark.parametrize("case", ["sine", "multi"])
+def test_readout_export_and_viewer_share_all_cutoffs(release, case):
+    text = (ROOT / "index.html").read_text(encoding="utf-8")
+    embedded = json.loads(text.split('id="payload">', 1)[1].split("</script>", 1)[0])
+    rows = release[case]["readout"]
+    assert embedded["cases"][case]["readout"] == rows
+    assert len(rows) == len(SEEDS) * 11
+    for seed in SEEDS:
+        baseline, = [r for r in rows if r["method"] == "hard" and r["seed"] == seed]
+        original = release[case]["runs"]["hard" + str(seed)]["scores"]
+        for key in ("phi_rel_l2", "field_rel_l2", "ad_rms"):
+            assert baseline[key] == pytest.approx(original[key])
+        for method in ("random", "refit"):
+            fits = [r for r in rows if r["method"] == method and r["seed"] == seed]
+            assert {r["rcond"] for r in fits} == {1e-4, 1e-6, 1e-8, 1e-10, 1e-12}
+            ordered = sorted(fits, key=lambda r: -r["rcond"])
+            assert np.all(np.diff([r["rank"] for r in ordered]) >= 0)
+            for row in ordered:
+                assert row["coefficient_l2"] > 0 and row["collocation_rms"] > 0
+                assert row["phi32_rel_l2"] > 0 and row["field32_rel_l2"] > 0

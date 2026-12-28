@@ -10,6 +10,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from .equation import CASES
+from .readout import CUTOFFS, DEFAULT_RCOND
 
 NAMES = {"exact": "Analytic", "fd": "Finite difference", "hard": "Hard PINN", "soft": "Soft PINN"}
 COLORS = {"exact": "#142841", "fd": "#0c8790", "hard": "#6145c4", "soft": "#c25119"}
@@ -28,15 +29,34 @@ def read_csv(path):
         return list(csv.DictReader(stream))
 
 
+def readout_records(rows, case, seeds):
+    records = []
+    for row in rows:
+        if row["case"] == case:
+            values = {k: float(v) if v else None for k, v in row.items()
+                      if k not in ("case", "seed", "method")}
+            records.append({"seed": int(row["seed"]), "method": row["method"], **values})
+    expected = {(seed, "hard", None) for seed in seeds}
+    expected.update((seed, method, cutoff) for seed in seeds
+                    for method in ("random", "refit") for cutoff in CUTOFFS)
+    keys = {(r["seed"], r["method"], r["rcond"]) for r in records}
+    if keys != expected or len(records) != len(expected):
+        raise ValueError(f"Incomplete or duplicated readout sweep for {case}")
+    return records
+
+
 def collect(folder):
     config = json.loads((folder / "config.json").read_text(encoding="utf-8"))
+    config["readout_default"] = DEFAULT_RCOND
     table = read_csv(folder / "metrics.csv")
     curves = read_csv(folder / "curves.csv")
     sweep = read_csv(folder / "convergence.csv")
     trace = read_csv(folder / "training.csv")
+    readout = read_csv(folder / "readout.csv")
     cases = {}
     for case in CASES:
         details = {"sweep": [r for r in sweep if r["case"] == case], "runs": {}}
+        details["readout"] = readout_records(readout, case, config["seeds"])
         for method in NAMES:
             for seed in ([""] if method in ("exact", "fd") else map(str, config["seeds"])):
                 def match(row):
@@ -114,9 +134,43 @@ def training_plot(config, cases):
     return fig
 
 
+def readout_plot(config, cases):
+    """Compare precision and output-weight magnitude on the harder source."""
+    fig, axes = plt.subplots(1, 3, figsize=(13.2, 4.4))
+    rows = cases["multi"]["readout"]
+    x = np.arange(len(CUTOFFS))
+    columns = (("field_rel_l2", "Electric field  /  float64"),
+               ("field32_rel_l2", "Electric field  /  float32"),
+               ("coefficient_l2", "Readout size"))
+    for ax, (metric, title) in zip(axes, columns):
+        base = np.median([r[metric] for r in rows if r["method"] == "hard"])
+        ax.axhline(base, ls="--", color=COLORS["hard"], lw=1.8, label="Hard PINN")
+        for method, label, color in (("refit", "Trained + LS", COLORS["fd"]),
+                                     ("random", "Random + LS", COLORS["soft"])):
+            medians = [np.median([r[metric] for r in rows if r["method"] == method
+                                  and r["rcond"] == c]) for c in CUTOFFS]
+            ax.plot(x, medians, "o-", lw=2, color=color, label=label)
+        ax.set_xticks(x, labels=[f"1e{int(np.log10(c))}" for c in CUTOFFS])
+        ax.set(yscale="log", xlabel="Relative cutoff",
+               ylabel="Coefficient L2 norm" if metric == "coefficient_l2" else "Relative L2 error")
+        ax.set_title(title, pad=10, loc="left")
+        ax.minorticks_off()
+    lo, hi = zip(*(ax.get_ylim() for ax in axes[:2]))
+    for ax in axes[:2]:
+        ax.set_ylim(min(lo), max(hi))
+    fig.subplots_adjust(top=.72, wspace=.35, left=.07, right=.99, bottom=.15)
+    fig.text(.01, .90, "Does the readout survive a precision change?", weight="bold", fontsize=17)
+    fig.text(.01, .83, f"Two modes   /   {len(config['seeds'])} seed(s), medians   /   Least squares (LS) in float64, then inference in both precisions",
+             color="#46617a", fontsize=10)
+    fig.legend(*axes[0].get_legend_handles_labels(), ncol=3, bbox_to_anchor=(1, .99),
+               loc="upper right", columnspacing=1.3)
+    return fig
+
+
 def build(folder):
     config, cases = collect(folder)
-    for name, plot in (("comparison", solution_plot), ("convergence", training_plot)):
+    for name, plot in (("comparison", solution_plot), ("convergence", training_plot),
+                       ("readout", readout_plot)):
         figure = plot(config, cases)
         figure.savefig(folder / (name + ".png"), bbox_inches="tight", dpi=160)
         plt.close(figure)

@@ -40,12 +40,19 @@ td:first-child,th:first-child{text-align:left;padding-left:0}td:first-child{font
 .best{font-weight:bold;background:#f0f6f7}
 .hint{font-size:13px;color:var(--dim);line-height:1.75}.summary{font-size:14px;line-height:1.75}
 .summary p{margin-top:11px}.summary strong{color:var(--accent)}
+.audit{padding:20px 22px;margin-bottom:18px;scroll-margin-top:10px}
+.audit h2{margin:2px 0 4px}.audit .plots{padding:13px 0 0}
+.audit h3{font-size:15px;font-weight:600;text-align:center;margin:0}
+.audit svg{display:block;width:100%}.audit p{margin-top:7px}
+.audit .legend{padding-bottom:0}.audit th,.audit td{padding-block:7px}
+.finding{background:#f5f3ff;border-left:3px solid var(--hard);padding:10px 13px;font-size:14px}
 details{padding:16px 22px;font-size:14px;line-height:1.9}details p{margin:12px 0 3px;color:var(--dim)}
 summary{cursor:pointer;font-size:16px;font-weight:650}footer{padding-block:22px;color:var(--dim);font-size:13px}
 @media(max-width:960px){.lower{grid-template-columns:1fr}.read{grid-template-columns:repeat(4,1fr)}.read label{grid-column:1/-1;padding:0}.read>div{padding:0;border:0}.formula{font-size:20px}.intro{gap:10px}.plots{gap:5px}}
 @media(max-width:720px){header>div,main,footer{padding-inline:13px}header>div{min-height:55px}.logo{font-size:17px}.logo span{display:none}.intro{padding:17px 0}
 .filters,.read,.lower section,details{padding:13px}.tabs button{padding:6px 10px}.equation{padding:13px 13px 0}.equation span{font-size:17px}.equation small{font-size:12px}
 .plots{grid-template-columns:1fr;padding:13px 11px 0;gap:10px}.chart h2{font-size:15px}.legend{gap:4px 11px}.legend .key{font-size:12px;gap:4px}.key i{width:12px}
+.audit{padding:13px}.audit svg{margin-bottom:6px}.audit .choice{flex-wrap:wrap}
 .read{grid-template-columns:repeat(2,1fr)}.read strong{font-size:15px}.lower{gap:13px;margin:13px 0}th,td{padding:9px 7px}.choice{font-size:13px;gap:6px}select{padding:7px 8px}.scroll th:first-child,.scroll td:first-child{position:sticky;left:0;background:white}.hint.scrolltip::before{content:"左右滑动查看全部指标。 "}}
 </style>
 </head>
@@ -53,11 +60,11 @@ summary{cursor:pointer;font-size:16px;font-weight:650}footer{padding-block:22px;
 <header><div><div class="logo"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="17" fill="#b5aaee"/><path d="M3 18Q10 1 18 18T33 18M3 18Q10 35 18 18T33 18" fill="none" stroke="#182743" stroke-width="1.9"/><circle cx="18" cy="18" r="3" fill="#fff"/></svg> PlasmaAI <span>静电场数值实验</span></div><a href="https://github.com/hanxoia/plasma-pinn-solver">GitHub · 源码与复现 ↗</a></div></header>
 <main>
 <section class="intro">
-  <div><div class="eyebrow" id="tag">POISSON LAB &nbsp; / &nbsp; 1D</div><h1>神经网络能多准确地还原电势？</h1><p>同一电荷分布、63 个内部节点。将有限差分和两种物理约束神经网络与解析解逐点比较。</p></div>
+  <div><div class="eyebrow" id="tag">POISSON LAB &nbsp; / &nbsp; 1D</div><h1>神经网络能多准确地还原电势？</h1><p>同一电荷分布、63 个内部节点。逐点对照解析解，或直接查看<a href="#readout">输出层重求与推理精度 ↓</a></p></div>
   <div class="formula">−φ″ = ρ　 φ(0) = φ(1) = 0</div>
 </section>
 <noscript>请启用 JavaScript，或在项目主页阅读完整实验结果。</noscript>
-<section class="box">
+<section class="box" id="controls">
   <div class="filters flex">
     <div class="choice">算例<div class="tabs"><button data-case="sine">单频</button><button data-case="multi">多尺度</button></div></div>
     <div class="choice">物理量<div class="tabs"><button data-view="phi">电势 φ</button><button data-view="field">电场 E</button></div></div>
@@ -79,6 +86,27 @@ summary{cursor:pointer;font-size:16px;font-weight:650}footer{padding-block:22px;
   </section>
   <section class="box summary"><h2>如何读这次比较</h2><p id="takeaway"></p><p id="sweep"></p></section>
 </div>
+<section class="box audit" id="readout">
+  <div class="flex">
+    <div><div class="eyebrow" id="audit-label"></div><h2>输出层重求与推理精度</h2></div>
+    <div class="choice"><a href="#controls">切换算例、物理量与种子 ↑</a>
+      <label>截断阈值<select id="cutoff"></select></label>
+    </div>
+  </div>
+  <p class="dim">冻结硬约束网络的隐藏层，用原来的 63 个电荷值重求 33 个输出系数。另取同一种子的随机初始化作对照。两组都用双精度求解，再将整网转为单精度复测。</p>
+  <div class="plots">
+    <div class="chart"><h3>双精度推理 · float64</h3><svg viewBox="0 0 500 206" id="double" role="img" aria-label="双精度相对误差随截断阈值的变化"></svg></div>
+    <div class="chart"><h3>单精度推理 · float32</h3><svg viewBox="0 0 500 206" id="single" role="img" aria-label="单精度相对误差随截断阈值的变化"></svg></div>
+  </div>
+  <div class="legend" id="audit-legend"></div>
+  <p class="hint">横轴为相对奇异值阈值，向右保留更多小奇异值。纵轴为所选物理量的相对 L2 误差，两个图共用对数刻度。阴影标出表中阈值。</p>
+  <div class="scroll"><table>
+    <thead><tr><th>方法</th><th>有效秩</th><th>系数 L2 范数</th><th>双精度误差</th><th>单精度误差</th><th>内点 RMS</th><th>非训练点 RMS</th></tr></thead>
+    <tbody id="audit-rows"></tbody>
+  </table></div>
+  <p class="hint scrolltip">两列 RMS 均为双精度自动微分残差，分别在 63 个内点与 960 个未参与求解的位置计算。原硬约束未做线性求解，不列有效秩。</p>
+  <p id="finding" class="finding" aria-live="polite"></p>
+</section>
 <details class="box"><summary>方程、残差与复现边界</summary>
 <p>两个一维算例都从解析电势生成电荷密度 ρ = −φ″，电场为 E = −φ′。差分法在 64 个等分区间上求解三对角系统。PINN 使用同一组内部位置，训练中只读取电荷密度与边界条件。切换算例会加载对应的独立训练结果。</p>
 <p id="training"></p><p id="residual"></p>
@@ -155,6 +183,50 @@ function cursor(){
   for(const m of all)$("read-"+m).textContent=run(m)[state.view][i].toFixed(7);
   $("solution").draw(i);$("errors").draw(i);
 }
+const variants=["hard","refit","random"];
+Object.assign(names,{refit:"训练特征重求",random:"随机特征求解"});
+Object.assign(colors,{refit:"#007d85",random:"#bc5016"});
+const cutoffs=cases.multi.readout.filter(r=>r.method==="random"&&r.seed===state.seed)
+  .map(r=>r.rcond).sort((a,b)=>b-a);
+$("cutoff").innerHTML=cutoffs.map(c=>'<option value="'+c+'">'+c.toExponential(0)+'</option>').join("");
+$("cutoff").value=String(config.readout_default);
+$("cutoff").onchange=renderAudit;
+$("audit-legend").innerHTML=variants.map(key).join("");
+function auditChart(id,series,lo,hi,selected){
+  const X=i=>68+405*i/(cutoffs.length-1);
+  const Y=v=>166-(v-lo)/(hi-lo)*148;
+  let svg='<rect x="'+(X(selected)-21)+'" width="42" y="9" height="163" fill="#eeebfb" rx="5"/>';
+  const label=(x,y,v,align="middle")=>'<text x="'+x+'" y="'+y+'" fill="#50667a" font-size="13" font-family="monospace" text-anchor="'+align+'">'+v+'</text>';
+  cutoffs.forEach((c,i)=>{svg+=label(X(i),193,c.toExponential(0))});
+  for(let power=lo;power<=hi;power+=Math.ceil((hi-lo)/5)){
+    svg+='<path d="M61 '+Y(power)+'H479" stroke="#dfe6ef"/>'+label(54,Y(power)+4,"1e"+power,"end");
+  }
+  for(const m of variants){
+    const points=series[m].map((v,i)=>X(i)+","+Y(v));
+    svg+='<polyline points="'+points.join(" ")+'" fill="none" stroke="'+colors[m]+'" stroke-width="2.5" stroke-dasharray="'+(m==="hard"?"6 4":"none")+'"/>';
+    series[m].forEach((v,i)=>{if(m!=="hard"||i===selected)
+      svg+='<circle cx="'+X(i)+'" cy="'+Y(v)+'" r="'+(i===selected?5:3)+'" fill="'+colors[m]+'" stroke="white"/>'});
+  }
+  $(id).innerHTML=svg;
+}
+function renderAudit(){
+  const rows=cases[state.case].readout.filter(r=>r.seed===state.seed);
+  const at=(m,c)=>rows.find(r=>r.method===m&&(m==="hard"||r.rcond===c));
+  const f64=state.view+"_rel_l2", f32=state.view+"32_rel_l2", c=+$("cutoff").value;
+  const quantity=state.view==="phi"?"电势":"电场";
+  $("audit-label").textContent=(state.case==="multi"?"多尺度":"单频")+" · "+quantity+" · 种子 "+state.seed;
+  const series=k=>Object.fromEntries(variants.map(m=>[m,cutoffs.map(t=>Math.log10(at(m,t)[k]))]));
+  const values=rows.flatMap(r=>[Math.log10(r[f64]),Math.log10(r[f32])]);
+  const limits=[Math.floor(Math.min(...values)),Math.ceil(Math.max(...values)),cutoffs.indexOf(c)];
+  auditChart("double",series(f64),...limits);
+  auditChart("single",series(f32),...limits);
+  const selected=variants.map(m=>at(m,c));
+  $("audit-rows").innerHTML=selected.map(r=>'<tr><td style="color:'+colors[r.method]+'">'+names[r.method]+'</td><td>'+(r.rank??"—")+'</td>'+
+    ["coefficient_l2",f64,f32,"collocation_rms","ad_rms"].map(k=>'<td>'+sci(r[k])+'</td>').join("")+'</tr>').join("");
+  const winner=k=>names[selected.reduce((a,b)=>a[k]<b[k]?a:b).method];
+  const ratio=at("random",c)[f32]/at("random",c)[f64];
+  $("finding").textContent="本组"+quantity+"误差最小的方法，双精度为「"+winner(f64)+"」，单精度为「"+winner(f32)+"」。随机特征转为单精度后，误差为双精度的 "+ratio.toPrecision(3)+" 倍。较大的输出系数可能放大舍入误差。";
+}
 function render(){
   for(const attr of ["case","view"]){
     document.querySelectorAll("[data-"+attr+"]").forEach(button=>{
@@ -177,7 +249,7 @@ function render(){
   $("sweep").innerHTML="将差分网格从 128 加密到 256 等分，节点电势误差的观测收敛阶为 <strong>"+(+sweep[sweep.length-1].order).toFixed(3)+"</strong>。";
   $("training").textContent="两个网络均含三层各 32 个 tanh 单元。先执行 "+config.adam_steps+" 步 Adam，再运行至多 "+config.lbfgs_max_iter+" 次 L-BFGS 迭代。软约束的边界均方损失权重为 100。硬约束采用 φ = x(1−x)N(x)，使端点电势恒为零。";
   $("residual").textContent="在 960 个非训练坐标上，自动微分得到的方程残差 RMS 为软约束 "+sci(column("soft","ad_rms"))+"、硬约束 "+sci(column("hard","ad_rms"))+"。差分法的离散方程残差不适合与连续残差直接比较。";
-  chart("solution",false);chart("errors",true);cursor();
+  chart("solution",false);chart("errors",true);cursor();renderAudit();
 }
 $("seed").onchange=e=>{state.seed=+e.target.value;render()};
 $("position").oninput=cursor;

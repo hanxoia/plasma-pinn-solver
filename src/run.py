@@ -14,6 +14,7 @@ import torch
 
 from .equation import CASES, GRID, N, SEEDS, exact, fd, interpolate, metrics, relative
 from .model import ADAM, LBFGS, PENALTY, ad_residual, evaluate, export, train
+from .readout import readout_sweep
 
 
 def save_csv(path, rows):
@@ -44,6 +45,18 @@ def timed_fd(case):
             nodes, phi = fd(case)
         timers.append((perf_counter() - start) / 100)
     return interpolate(nodes, phi, GRID), median(timers)
+
+
+def benchmark_readout(out):
+    config = json.loads((out / "config.json").read_text(encoding="utf-8"))
+    torch.set_num_threads(1)
+    torch.use_deterministic_algorithms(True)
+    rows = []
+    for case in CASES:
+        for seed in config["seeds"]:
+            rows.extend(readout_sweep(out, case, seed))
+    save_csv(out / "readout.csv", rows)
+    print(f"Readout audit: {len(rows)} rows")
 
 
 def run(out, quick=False):
@@ -93,6 +106,7 @@ def run(out, quick=False):
     save_csv(out / "convergence.csv", sweeps)
     save_csv(out / "curves.csv", curves)
     save_csv(out / "training.csv", losses)
+    benchmark_readout(out)
 
 
 def main():
@@ -100,11 +114,17 @@ def main():
     parser.add_argument("--out", type=Path, default=Path("build/full"))
     parser.add_argument("--quick", action="store_true", help="Smoke test with a reduced budget")
     parser.add_argument("--report-only", action="store_true", help="Rebuild figures from saved CSVs")
+    parser.add_argument("--readout-only", action="store_true",
+                        help="Repeat the readout sweep from saved weights without retraining")
     parser.add_argument("--tables-only", action="store_true", help="Only generate CSVs and weights")
     args = parser.parse_args()
-    if args.report_only and (args.quick or args.tables_only):
-        parser.error("--report-only is incompatible with --quick or --tables-only")
-    if not args.report_only:
+    if args.report_only and (args.quick or args.tables_only or args.readout_only):
+        parser.error("--report-only cannot be combined with other modes")
+    if args.readout_only and args.quick:
+        parser.error("--readout-only uses the seeds of an existing run")
+    if args.readout_only:
+        benchmark_readout(args.out)
+    elif not args.report_only:
         run(args.out, args.quick)
     if not args.tables_only:
         from .report import build

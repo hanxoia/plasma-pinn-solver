@@ -1,6 +1,7 @@
 """CPU PyTorch PINNs with exact or penalised zero Dirichlet conditions."""
 
 import json
+from copy import deepcopy
 from pathlib import Path
 from time import perf_counter
 
@@ -32,6 +33,25 @@ class Potential(nn.Module):
     def forward(self, x):
         raw = self.net(2 * x - 1)
         return x * (1 - x) * raw if self.method == "hard" else raw
+
+    def grounded_basis(self, x):
+        """Columns multiplying the last layer's weights and bias."""
+        if self.method != "hard":
+            raise ValueError("A grounded basis requires a hard PINN")
+        hidden = self.net[:-1](2 * x - 1)
+        return x * (1 - x) * torch.cat((hidden, torch.ones_like(x)), dim=1)
+
+    def with_readout(self, coefficients):
+        updated = deepcopy(self)
+        head = updated.net[-1]
+        with torch.no_grad():
+            head.weight.copy_(torch.as_tensor(coefficients[:-1]).reshape(1, -1))
+            head.bias.copy_(torch.as_tensor(coefficients[-1:]))
+        return updated.eval()
+
+    def readout_norm(self):
+        return float(torch.linalg.vector_norm(nn.utils.parameters_to_vector(
+            self.net[-1].parameters())).detach())
 
 
 def derivative(y, x):
@@ -86,7 +106,7 @@ def train(case, method, seed, adam=ADAM, lbfgs=LBFGS):
 
 
 def evaluate(model, x):
-    query = tensor(x).requires_grad_(True)
+    query = tensor(x).to(dtype=next(model.parameters()).dtype).requires_grad_(True)
     potential = model(query)
     field = -derivative(potential, query)
     charge = derivative(field, query)

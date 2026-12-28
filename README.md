@@ -4,6 +4,24 @@ Compare finite differences and PyTorch PINNs on two electrostatic boundary-value
 
 **[打开交互演示](https://hanxoia.github.io/plasma-pinn-solver/)**　·　[实验协议与推导](docs/protocol.md)　·　[逐次结果](docs/results/metrics.csv)　·　[复现与推理](#复现与推理)
 
+**同一套权重从双精度换到单精度，还能保持原有排名吗？** 冻结网络隐藏层，用 63 个内点的电荷密度重新求解输出层。多尺度算例中，在相对截断阈值 1e−8 下，随机特征的电场误差中位数从 1.447e−4 升至 9.515e−3，已训练特征重求后仍约为 6.236e−4。用[交互演示](https://hanxoia.github.io/plasma-pinn-solver/#readout)切换算例、种子、物理量和截断阈值，检查结论能否复现。
+
+![多尺度问题中，双精度和单精度电场误差及输出层系数范数随截断阈值的变化](docs/results/readout.png)
+
+## 冻结特征与数值精度
+
+保持接地因子 $x(1-x)$，比较原硬约束网络、重求已训练特征的输出层、只求随机特征的输出层。后两者用相同的 63 × 33 最小二乘系统设计，拟合时只读取源项。解析解只用于评分。以下各列为多尺度算例在种子 7、19、42 上的中位数，截断阈值固定为 1e−8。
+
+| 方法 | 电势相对 L2，双精度 | 电场相对 L2，双精度 | 电场相对 L2，单精度 | 系数 L2 范数 | 960 个非训练点残差 RMS，双精度 |
+|---|---:|---:|---:|---:|---:|
+| 原硬约束 | 2.796e−4 | 1.015e−3 | 1.015e−3 | 2.026 | 0.4606 |
+| 已训练特征重求 | 7.032e−5 | 6.236e−4 | 6.236e−4 | 1.017e3 | 0.2977 |
+| 随机特征重求 | 1.471e−5 | 1.447e−4 | 9.515e−3 | 1.472e6 | 0.0271 |
+
+**为什么要报告系数范数？** 随机特征在更小截断阈值 1e−12 下，双精度电场误差降到 9.331e−8，单精度却升至 2.900e−2。大系数相消可能放大舍入误差。这里所有最小二乘解均用双精度计算，切换精度只发生在求解之后。此实验未比较端到端运行时间，也没有验证任意新源项。
+
+[66 行原始结果](docs/results/readout.csv) · [输出层求解](src/readout.py) · [常量电荷手算与数值测试](tests/test_readout.py) · [推导与评分规则](docs/protocol.md)
+
 ![单频与多尺度泊松方程的电势及绝对误差](docs/results/comparison.png)
 
 *上排比较电势，下排展示逐点绝对误差。固定展示种子 7。图中误差下限仅用于对数显示，评分使用原值。*
@@ -17,7 +35,7 @@ $$
 \phi(x)=\sin(\pi x)+a\sin(6\pi x),\qquad E=-\phi'.
 $$
 
-三个求解器使用相同的 63 个内点及两个端点条件。训练过程只读取源项与边界，解析解留给评估。
+基础对照中的三个求解器使用相同的 63 个内点及两个端点条件。训练过程只读取源项与边界，解析解留给评估。
 
 | 求解器 | 如何求解 | 如何处理边界 |
 |---|---|---|
@@ -73,7 +91,17 @@ python -m src.predict --case multi --method hard --seed 7 --x 0 0.25 0.5 0.75 1
 python -m src.predict --case sine --method fd --x 0.1 0.3 0.7
 ```
 
-`--case` 可选 `sine`、`multi`，`--method` 可选 `soft`、`hard`、`fd`。PINN 从 [JSON 权重](docs/results/weights) 加载参数，支持种子 7、19、42。有限差分每次直接求解，忽略种子。仅接受区间 [0, 1] 内的位置。
+`--case` 可选 `sine`、`multi`，`--method` 可选 `soft`、`hard`、`fd`、`refit` 和 `random`。PINN 从 [JSON 权重](docs/results/weights) 加载参数，支持种子 7、19、42。有限差分每次直接求解，忽略种子。仅接受区间 [0, 1] 内的位置。
+
+### 只重求输出层
+
+```bash
+python -m src.predict --case multi --method refit --seed 19 --rcond 1e-8 --x 0 .25 .5 .75 1
+python -m src.predict --case multi --method random --seed 19 --precision float32 --x 0 .25 .5 .75 1
+python -m src.run --readout-only --out docs/results --tables-only
+```
+
+`refit` 读取硬约束权重，`random` 只用种子初始化网络。第三条命令从已有权重生成 66 行 `readout.csv`，会更新指定目录内的同名表。只想试跑时，先将整个 `docs/results` 复制至 `build/audit`，再把 `--out` 指向副本。去掉 `--tables-only` 可同时在输出目录重绘图表与离线网页。
 
 ### 重新训练
 
