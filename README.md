@@ -1,5 +1,9 @@
 # PlasmaAI · 一维静电泊松方程求解
 
+**[算法实验室](https://hanxoia.github.io/plasma-pinn-solver/study/)** · [推导与面试实验](docs/defense.md) · [结果表](docs/study/)
+
+从 32 个带 1% 噪声的电势读数反演高频电荷，神经反演的电势误差中位数约 0.069，电荷误差却达 0.658。可切换传感器数、频谱、噪声与二维重建图，并复核变系数 L 形区域的网格收敛。
+
 Compare finite differences and PyTorch PINNs on two electrostatic boundary-value problems with analytic solutions. Inspect potential, electric field, residuals and sensitivity to initialization.
 
 **[打开交互演示](https://hanxoia.github.io/plasma-pinn-solver/)**　·　[实验协议与推导](docs/protocol.md)　·　[逐次结果](docs/results/metrics.csv)　·　[复现与推理](#复现与推理)

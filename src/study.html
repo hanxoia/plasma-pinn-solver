@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>泊松反演 · PlasmaAI</title>
+<style>
+:root{--ink:#152e3d;--faint:#556b76;--teal:#006e65;--hair:#d4e2e0;--pale:#eef5f4;--rust:#a3451c}
+*{box-sizing:border-box}
+body{margin:0;background:#f5f8f7;color:var(--ink);font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1170px;margin:auto;padding:24px 4% 44px}
+header,nav,.row,#controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+header{justify-content:space-between;padding:0 0 14px;border-bottom:1px solid var(--hair)}
+b{color:var(--teal)}small,.meta{color:var(--faint);font-size:13px}
+.mono,.number{font:600 14px/1.4 Consolas,monospace;font-variant-numeric:tabular-nums}
+.mono{letter-spacing:.08em;color:var(--teal)}h1{font-size:clamp(24px,3vw,37px);letter-spacing:-.04em;margin:20px 0 12px;line-height:1.35}
+h2{font-size:17px;margin:0 0 12px}p{margin:8px 0 14px}
+button,select{font:inherit;cursor:pointer;color:inherit;border:1px solid var(--hair);background:white;border-radius:6px;padding:7px 13px;min-height:40px;max-width:100%}
+button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+nav{gap:7px}button:hover,select:hover{border-color:var(--teal)}label{font-size:14px;color:var(--faint)}
+select{color:var(--ink);margin-left:6px}
+#controls{padding:14px 0}#controls:empty{padding:4px}
+section{background:white;border:1px solid var(--hair);border-radius:12px;padding:21px;min-width:0}
+.grid{display:grid;grid-template-columns:3fr 2fr;gap:14px;align-items:start}
+.row{display:grid;grid-template-columns:minmax(78px,1fr) 1.75fr minmax(78px,.7fr);gap:10px;min-height:38px;border-bottom:1px solid #edf1f0}
+.number{text-align:right}.rail{height:11px;border-radius:2px;background:#edf3f3}
+.fill{height:100%;border-radius:2px;background:#76969c}.best .fill{background:var(--teal)}.best .number{color:var(--teal)}
+#detail{margin-top:15px}.guide{border-left:3px solid #108275;padding-left:18px;margin-top:18px}
+.formula{background:var(--pale);color:var(--teal);padding:12px;overflow-wrap:anywhere;font:600 15px/1.65 Consolas,monospace}
+svg{display:block;width:100%;max-width:295px;margin:0 auto 10px}canvas{display:block;margin:12px auto;max-width:100%;image-rendering:pixelated}
+details{border-top:1px solid var(--hair);padding:10px 0;margin-top:14px}summary{cursor:pointer;font-weight:650}
+table{border-collapse:collapse;width:100%;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;border-bottom:1px solid var(--hair)}th:first-child,td:first-child{text-align:left}
+th{font-weight:500;color:var(--faint)}.scroll{overflow:auto}footer{margin-top:14px;color:var(--faint);font-size:13px}
+@media(max-width:760px){main{padding:16px 12px}.grid{display:block}section{padding:14px;margin-top:10px}
+.row{font-size:13px;grid-template-columns:88px 1fr 74px;gap:6px}.number{font-size:12px}
+button{font-size:13px;padding:6px 9px}select{padding:4px 6px}th,td{font-size:12px;padding:6px 4px}
+label{display:flex;align-items:center}header{font-size:12px}.mono{font-size:12px}#controls{padding:10px 0 0}}
+</style></head>
+<body><main>
+<header><strong>PlasmaAI　/　算法实验室</strong><span class="mono">E　·　泊松反演</span></header>
+<h1 id="question"></h1><nav aria-label="切换实验"></nav><div id="controls"></div>
+<div class="grid"><section><h2 id="title"></h2><div id="bars" aria-live="polite"></div><div id="detail"></div></section>
+<section id="side"></section></div>
+<div class="guide"><b>推导与追问</b><p id="formula" class="formula"></p><div id="notes"></div>
+<details><summary id="ask"></summary><p id="answer"></p></details></div>
+<footer>无量纲数值算例　·　可离线使用　·　AI 辅助实现，数据由项目代码计算</footer>
+</main><script>
+"use strict";
+const data=@@TABLES@@;
+const $=id=>document.getElementById(id);
+const pct=x=>(100*x).toFixed(1)+'%';
+const fmt=x=>x===0?'0':(Math.abs(x)<.0001?x.toExponential(2):x.toFixed(5));
+const value=id=>$(id).value;
+function table(head,rows){
+ return '<div class="scroll"><table><thead><tr>'+head.map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+
+ rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+}
+function plot(title,rows,better='min',format=fmt){
+ $('title').textContent=title;
+ const max=Math.max(...rows.map(r=>Math.abs(r[1])),1e-30);
+ const end=(better==='max'?Math.max:Math.min)(...rows.map(r=>r[1]));
+ $('bars').innerHTML=rows.map(([name,n])=>'<div class="row '+(better!=='none'&&end===n?'best':'')+'"><span>'+name+
+ '</span><div class="rail"><div class="fill" style="width:'+100*Math.abs(n)/max+'%"></div></div><span class="number">'+format(n)+'</span></div>').join('');
+}
+function explain(side,detail,formula,notes,ask,answer){
+ $('side').innerHTML=side;$('detail').innerHTML=detail;$('formula').textContent=formula;
+ $('notes').textContent=notes;$('ask').textContent=ask;$('answer').textContent=answer;
+}
+function setup(items){
+ const nav=document.querySelector('nav');
+ items.forEach(([label],i)=>{
+  const button=document.createElement('button');button.textContent=label;
+  button.onclick=()=>activate(i);nav.append(button);
+ });
+ function activate(index){
+  const [label,title,controls,render]=items[index];
+  [...nav.children].forEach((el,i)=>el.setAttribute('aria-pressed',String(index===i)));
+  $('question').textContent=title;
+  $('controls').innerHTML=controls.map(([id,name,options])=>'<label>'+name+'<select id="'+id+'">'+
+   options.map(item=>{const [v,t]=Array.isArray(item)?item:[item,item];return '<option value="'+v+'">'+t+'</option>'}).join('')+'</select></label>').join('');
+  $('controls').onchange=render;document.querySelector('details').open=false;render();
+ }
+ window.openStudy=activate;activate(location.hash==='#B'&&items.length>1?1:0);
+}
+const names={minimum:'最小范数',ridge:'岭正则',smooth_prior:'平滑先验',neural:'神经反演'};
+function inverse(){
+ const family=value('family'),noise=+value('noise'),n=+value('sensors'),metric=value('metric');
+ const rows=data.inverse.filter(r=>r.sensors===n&&r.noise===noise&&r.family===family);
+ const a=rows[0];
+ plot(({rho:'电荷密度',field:'电场',phi:'电势',p90:'电荷密度 P90'})[metric]+' · 相对 L2 ↓',rows.map(r=>[names[r.method],r[metric]]));
+ explain('<h2>能恢复多少个独立分量？</h2><p>测量矩阵秩为 <b>'+a.rank+' / 25</b>，有 '+(25-a.rank)+' 个无法从这些位置直接辨认的方向。</p><p>25 模态表示的电荷密度误差下界中位数为 <b>'+fmt(a.floor)+'</b>。测点增加不能恢复模型没有表示的高频分量。</p><small>3 个种子，每组 96 个未见源。先对每组算中位数或 P90，再对 3 个组取中位数。</small>',
+ table(['方法','电荷','电势','电场'],rows.map(r=>[names[r.method],fmt(r.rho),fmt(r.phi),fmt(r.field)])),
+ 'v = A c + ε　　ĉ = V diag(σᵢ / (σᵢ² + λ)) Uᵀ v',
+ '泊松算子把每个源项模态除以 π²(m²+n²)。高频电荷在电势上很弱。逆向求解会放大噪声，正则化能降低这种放大，也会带来偏差。',
+ '电势已经很准，为什么反演的电荷还不准？',
+ '比较平滑和高频两组。高频组有 56 个额外模态，四个估计器都只输出原来的 25 个系数。电势误差对高频并不敏感。');
+}
+function fieldMap(){
+ const method=value('view'),m=data.maps,peak=Math.max(...m.map(p=>Math.abs(p.truth)),...m.map(p=>Math.abs(p[method])));
+ plot('固定例子 · 电荷密度峰值绝对值', [['参考场',Math.max(...m.map(p=>Math.abs(p.truth)))],['重建场',Math.max(...m.map(p=>Math.abs(p[method])))]],'none');
+ explain('<h2>重建场 · '+names[method]+'</h2><canvas id="estimate" width="25" height="25" style="width:245px"></canvas><small>蓝色为负，白色为零，橙色为正。两图共用对称范围 ±'+peak.toFixed(2)+'。</small>',
+ '<h2>参考场</h2><canvas id="truth" width="25" height="25" style="width:245px"></canvas><small>固定高频例，32 个传感器，1% 噪声，种子 7 的第一个未见源。峰值大小不代表优劣。</small>',
+ 'ρ(x,y) = Σ cₘₙ sin(mπx) sin(nπy)',
+ '每格为固定算例的一个采样点，图像显示 25 × 25 个位置。四边为零来自正弦基函数。','如何比较不同算法的全场误差？','用正交基系数差的二范数评价整个区域，避免读图误差。');
+ for(const [id,key] of [['truth','truth'],['estimate',method]]){
+  const ctx=$(id).getContext('2d');
+  m.forEach((p,i)=>{const a=p[key]/peak;
+   ctx.fillStyle='white';ctx.fillRect(i%25,24-Math.floor(i/25),1,1);
+   ctx.fillStyle='rgba('+(a<0?'15,82,137,':'206,80,26,')+Math.abs(a)+')';ctx.fillRect(i%25,24-Math.floor(i/25),1,1);});
+ }
+}
+function line(){
+ const r=data.line.filter(x=>x.case===value('case'));
+ plot('电场相对 L2 ↓',r.map(x=>[(x.method==='sine'?'谱法 ':'差分 ')+x.points,x.field]),'min',x=>x.toExponential(2));
+ explain('<h2>二维变系数 · L 形区域</h2>'+table(['网格等分','电势误差'],data.notch.map(r=>[r.intervals,fmt(r.phi)]))+
+ '<p class="meta">介电系数为 1+x+y，边界值 x+y。每次网格加密一倍，误差约缩小四倍。</p>',
+ '<p>一维算例使用 1,025 个评分点。谱法与最粗差分同用 63 个内部采样点。</p>',
+ 'φₖ = ρₖ / (kπ)²　　−∇·[(1+x+y) ∇φ] = ρ',
+ '一维正弦谱法和二维变系数差分是两个独立检验。谱法利用全体离散频率，没有根据答案挑选模式。',
+ '正弦谱法为什么接近机器精度？','一维源项本来就由可分辨的低阶正弦构成。该优势不能直接推广到任意几何、边界和介质。');
+}
+setup([
+ ['稀疏反演','电势误差很小，电荷就能反演准确吗？',[
+ ['family','源项',[['rough','含高频'],['smooth','平滑']]],['sensors','测点',[32,12,64]],['noise','噪声',[[.01,'1%'],[0,'无'],[.05,'5%']]],
+ ['metric','指标',[['rho','电荷密度'],['phi','电势'],['field','电场'],['p90','电荷 P90']]]],inverse],
+ ['二维场图','哪些空间细节在反演时消失了？',[['view','重建',Object.entries(names)]],fieldMap],
+ ['正向基线','什么样的算例能检验求解器？',[['case','一维算例',[['multi','多尺度'],['sine','单频']]]],line]
+]);
+</script></body></html>
