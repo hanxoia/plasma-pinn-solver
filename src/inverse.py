@@ -2,6 +2,9 @@
 
 import numpy as np
 
+FULL_ORDER = 9
+FIT_ORDER = 5
+
 
 def spectrum(source, query):
     """DST-I sine basis using all interior samples, evaluated at arbitrary points."""
@@ -74,8 +77,8 @@ def _maps(truth, predictions):
     axis = np.linspace(0, 1, 25)
     x, y = np.meshgrid(axis, axis)
     points = np.column_stack([x.ravel(), y.ravel()])
-    h = forward_matrix(points, 9)
-    rho_basis = h * (np.pi**2 * (modes(9)**2).sum(1))
+    h = forward_matrix(points, FULL_ORDER)
+    rho_basis = h * (np.pi**2 * (modes(FULL_ORDER)**2).sum(1))
     fields = {"truth": rho_basis @ truth[0]}
     fields.update({method: rho_basis @ values[0] for method, values in predictions.items()})
     return [dict(x=p[0], y=p[1], **{k: v[i] for k, v in fields.items()})
@@ -85,21 +88,21 @@ def _maps(truth, predictions):
 def audit(starts=(7, 19, 42), steps=500):
     """Report relative errors per held-out source, then median and tail per seed."""
     rows, example = [], []
-    k = modes(9)
-    keep = k.max(1) <= 5
+    k = modes(FULL_ORDER)
+    keep = k.max(1) <= FIT_ORDER
     lam = np.pi**2 * (k*k).sum(1)
     for seed in starts:
         rng = np.random.default_rng(seed)
         sensors = rng.uniform(.02, .98, (64, 2))
-        prior = 2/(modes(5)**2).sum(1)
-        training = rng.normal(size=(768, 25)) * prior
-        smooth = np.zeros((96, 81))
-        smooth[:, keep] = rng.normal(size=(96, 25))*prior
+        prior = 2/(modes(FIT_ORDER)**2).sum(1)
+        training = rng.normal(size=(768, keep.sum())) * prior
+        smooth = np.zeros((96, len(k)))
+        smooth[:, keep] = rng.normal(size=(96, keep.sum()))*prior
         rough = smooth.copy()
-        rough[:, ~keep] = .12*rng.normal(size=(96, 56))
+        rough[:, ~keep] = .12*rng.normal(size=(96, (~keep).sum()))
         unit_noise = rng.normal(size=(96, 64))
         for count in (12, 32, 64):
-            full = forward_matrix(sensors[:count], 9)
+            full = forward_matrix(sensors[:count], FULL_ORDER)
             a = full[:, keep]
             branch = train_branch(a, training, seed, steps)
             for family, truth in (("smooth", smooth), ("rough", rough)):
