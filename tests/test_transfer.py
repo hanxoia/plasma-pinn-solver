@@ -59,3 +59,16 @@ def test_cross_platform_checks_allow_cg_roundoff_but_enforce_true_residual(tmp_p
         out.write_text(header+row+"\n")
         with np.testing.assert_raises(ValueError):
             verify_table(ref, out)
+
+
+def test_individual_cg_path_can_vary_more_than_the_group_median(tmp_path):
+    from src.export import verify_table
+    ref, out = tmp_path/'ref.csv', tmp_path/'out.csv'
+    for key in ('iterations', 'steps'):
+        ref.write_text(f"method,{key}\nCG,393\n")
+        out.write_text(f"method,{key}\nCG,389\n")
+        if key == 'iterations':
+            verify_table(ref, out)
+        else:
+            with np.testing.assert_raises(ValueError):
+                verify_table(ref, out)

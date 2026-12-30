@@ -46,7 +46,8 @@ def verify_table(reference, actual):
             return a == b
         # Different BLAS implementations can shift the last few CG steps.
         if key in ("steps", "iterations"):
-            return math.isclose(left, right, rel_tol=.01, abs_tol=1)
+            tolerance = .01 if key == "steps" else .02
+            return math.isclose(left, right, rel_tol=tolerance, abs_tol=1)
         if key == "residual":
             return 0 <= right <= 1e-8
         if key in ("worst", "relative"):
@@ -60,7 +61,7 @@ def verify_table(reference, actual):
             raise ValueError("Changed columns")
         for n, (old, new) in enumerate(zip(expected, actual_rows, strict=True), 2):
             if not all(match(*triple) for triple in zip(keys, old, new, strict=True)):
-                raise ValueError(f"Mismatch in {reference.name} row {n}")
+                raise ValueError(f"Mismatch in {reference.name} row {n} expected {old}, got {new}")
 
 
 def transfer(make_tables, hidden):
