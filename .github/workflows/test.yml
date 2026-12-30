@@ -26,3 +26,4 @@ jobs:
       - run: python -m src.run --quick --out build/quick
       - run: python -m src.predict --case multi --method hard --seed 7 --x 0 0.5 1
       - run: python -m src.study --out build/study
+      - run: python -m src.transfer --check

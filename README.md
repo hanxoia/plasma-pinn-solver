@@ -1,5 +1,9 @@
 # PlasmaAI · 一维静电泊松方程求解
 
+**[迁移验证实验台](https://hanxoia.github.io/plasma-pinn-solver/transfer/)** · [算法推导与面试追问](docs/transfer_notes.md) · [评分约定](docs/transfer_protocol.md) · [逐项结果](docs/transfer/)
+
+为原 PINN 项目补充变介质数值基线。63 × 63 平滑介质下，谱预条件把迭代中位数从 254 降至 13，加入学习初值后仍为 13。
+
 **[算法实验室](https://hanxoia.github.io/plasma-pinn-solver/study/)** · [推导与面试实验](docs/defense.md) · [结果表](docs/study/)
 
 从 32 个带 1% 噪声的电势读数反演高频电荷，神经反演的电势误差中位数约 0.069，电荷误差却达 0.658。可切换传感器数、频谱、噪声与二维重建图，并复核变系数 L 形区域的网格收敛。
